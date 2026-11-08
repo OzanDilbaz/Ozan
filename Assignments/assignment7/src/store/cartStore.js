@@ -45,7 +45,7 @@ export const useCartStore = create((set) => ({
   clear: () => set({ items: [] })
 }));
 
-// Component dışından localStorage aboneliği (Hocanın özellikle istediği yer)
+
 useCartStore.subscribe((state) => {
   localStorage.setItem('shop_cart', JSON.stringify(state.items));
 });
