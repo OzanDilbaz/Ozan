@@ -1,0 +1,6 @@
+body { font-family: sans-serif; margin: 0; padding: 0; }
+.light-theme { background-color: #fff; color: #333; }
+.dark-theme { background-color: #222; color: #eee; }
+.dark-theme a { color: #8ab4f8; }
+.nav-link { text-decoration: none; padding: 5px; color: inherit; }
+.nav-link.active { font-weight: bold; text-decoration: underline; }
