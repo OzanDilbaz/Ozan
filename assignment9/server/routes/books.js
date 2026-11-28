@@ -6,6 +6,21 @@ import { HttpError } from "../utils/errorTranslator.js";
 
 const router = Router();
 
+const ALLOWED_SORTS = {
+  createdAt: { createdAt: 1 },
+  "-createdAt": { createdAt: -1 },
+  title: { title: 1 },
+  "-title": { title: -1 },
+  rating: { rating: 1, title: 1 },
+  "-rating": { rating: -1, title: 1 },
+  year: { year: 1, title: 1 },
+  "-year": { year: -1, title: 1 }
+};
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function parseOptionalNumber(val) {
   if (val === undefined || val === null || val === "") return null;
   const num = Number(val);
@@ -27,9 +42,105 @@ async function ensureAuthorExists(authorId) {
   }
 }
 
-router.get("/", async (_req, res, next) => {
+export async function getBookStats(_req, res, next) {
   try {
-    const books = await Book.find().populate("author").sort({ createdAt: -1 });
+    const [totalBooks, totalAuthors, statusAgg, ratingAgg, tagAgg] = await Promise.all([
+      Book.countDocuments(),
+      Author.countDocuments(),
+      Book.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
+      Book.aggregate([
+        { $match: { rating: { $ne: null } } },
+        { $group: { _id: null, averageRating: { $avg: "$rating" }, ratedCount: { $sum: 1 } } }
+      ]),
+      Book.aggregate([
+        { $unwind: "$tags" },
+        { $group: { _id: "$tags", count: { $sum: 1 } } },
+        { $sort: { count: -1, _id: 1 } },
+        { $limit: 10 },
+        { $project: { _id: 0, tag: "$_id", count: 1 } }
+      ])
+    ]);
+
+    const byStatus = {
+      "want-to-read": 0,
+      reading: 0,
+      finished: 0
+    };
+    for (const row of statusAgg) {
+      if (row._id in byStatus) {
+        byStatus[row._id] = row.count;
+      }
+    }
+
+    const ratingSummary = ratingAgg[0] || { averageRating: null, ratedCount: 0 };
+    const averageRating =
+      ratingSummary.averageRating === null
+        ? null
+        : Number(ratingSummary.averageRating.toFixed(2));
+
+    return res.json({
+      totalBooks,
+      totalAuthors,
+      byStatus,
+      averageRating,
+      ratedCount: ratingSummary.ratedCount,
+      topTags: tagAgg
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+router.get("/stats", getBookStats);
+
+router.get("/", async (req, res, next) => {
+  try {
+    const filter = {};
+    const { status, author, tag, q, minRating, sort, page, limit } = req.query;
+
+    if (status) {
+      filter.status = status;
+    }
+
+    if (author) {
+      if (!mongoose.isValidObjectId(author)) {
+        throw new HttpError(400, "Invalid author filter", {
+          author: "Author query parameter must be a valid ObjectId"
+        });
+      }
+      filter.author = author;
+    }
+
+    if (tag) {
+      filter.tags = String(tag).trim().toLowerCase();
+    }
+
+    if (q && String(q).trim()) {
+      const pattern = new RegExp(escapeRegex(String(q).trim()), "i");
+      filter.$or = [{ title: pattern }, { notes: pattern }];
+    }
+
+    if (minRating !== undefined && minRating !== "") {
+      const parsedRating = Number(minRating);
+      if (!Number.isFinite(parsedRating) || parsedRating < 1 || parsedRating > 5) {
+        throw new HttpError(400, "Invalid minRating filter", {
+          minRating: "minRating must be a number between 1 and 5"
+        });
+      }
+      filter.rating = { $gte: parsedRating };
+    }
+
+    const sortSpec = ALLOWED_SORTS[sort] || ALLOWED_SORTS["-createdAt"];
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 6));
+    const skip = (pageNum - 1) * limitNum;
+
+    const [total, books] = await Promise.all([
+      Book.countDocuments(filter),
+      Book.find(filter).populate("author").sort(sortSpec).skip(skip).limit(limitNum)
+    ]);
+
+    res.set("X-Total-Count", String(total));
     return res.json(books);
   } catch (err) {
     return next(err);
