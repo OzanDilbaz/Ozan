@@ -1,98 +1,49 @@
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+import { apiRequest } from "./client.js";
 
-async function request(path, options = {}) {
-  const { method = 'GET', body, signal } = options;
-
-  const headers = {};
-  if (body !== undefined) {
-    headers['Content-Type'] = 'application/json';
-  }
-
-  const response = await fetch(`${BASE_URL}${path}`, {
-    method,
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-    signal,
-  });
-
-  if (!response.ok) {
-    let message = `Request failed with status ${response.status}`;
-    try {
-      const data = await response.json();
-      if (data && typeof data.error === 'string') {
-        message = data.error;
-      }
-    } catch {
-      // keep fallback message if response is not JSON
+export async function getBooks(params = {}, signal) {
+  const searchParams = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") {
+      searchParams.set(key, String(value));
     }
-    throw new Error(message);
   }
-
-  if (response.status === 204) {
-    return null;
-  }
-
-  return response.json();
+  const query = searchParams.toString();
+  const { data, headers } = await apiRequest(`/api/books${query ? `?${query}` : ""}`, { signal });
+  const totalCount = Number(headers.get("X-Total-Count") ?? data.length);
+  return { books: data, totalCount };
 }
 
-export function fetchBooks(filters = {}, signal) {
-  const params = new URLSearchParams();
-
-  if (filters.q && filters.q.trim() !== '') {
-    params.set('q', filters.q.trim());
-  }
-  if (filters.genre) {
-    params.set('genre', filters.genre);
-  }
-  if (filters.read === 'true' || filters.read === 'false') {
-    params.set('read', filters.read);
-  }
-  if (filters.sort) {
-    params.set('sort', filters.sort);
-  }
-  if (filters.order) {
-    params.set('order', filters.order);
-  }
-  if (filters.limit) {
-    params.set('limit', String(filters.limit));
-  }
-  if (filters.page) {
-    params.set('page', String(filters.page));
-  }
-
-  const query = params.toString();
-  const path = query ? `/api/books?${query}` : '/api/books';
-
-  return request(path, { signal });
+export async function getBookStats(signal) {
+  const { data } = await apiRequest("/api/books/stats", { signal });
+  return data;
 }
 
-export function createBook(bookData) {
-  return request('/api/books', {
-    method: 'POST',
-    body: bookData,
+export async function createBook(bookData) {
+  const { data } = await apiRequest("/api/books", {
+    method: "POST",
+    body: JSON.stringify(bookData)
   });
+  return data;
 }
 
-export function replaceBook(id, bookData) {
-  return request(`/api/books/${id}`, {
-    method: 'PUT',
-    body: bookData,
+export async function updateBook(id, bookData) {
+  const { data } = await apiRequest(`/api/books/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(bookData)
   });
+  return data;
 }
 
-export function updateBook(id, partialData) {
-  return request(`/api/books/${id}`, {
-    method: 'PATCH',
-    body: partialData,
+export async function patchBook(id, partialData) {
+  const { data } = await apiRequest(`/api/books/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(partialData)
   });
+  return data;
 }
 
-export function deleteBook(id) {
-  return request(`/api/books/${id}`, {
-    method: 'DELETE',
+export async function deleteBook(id) {
+  await apiRequest(`/api/books/${id}`, {
+    method: "DELETE"
   });
-}
-
-export function fetchStats(signal) {
-  return request('/api/stats', { signal });
 }
