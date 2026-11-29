@@ -1,43 +1,26 @@
-import BookItem from './BookItem.jsx';
+import BookItem from "./BookItem.jsx";
 
-export default function BookList({
-  books,
-  loading,
-  error,
-  busyId,
-  onEdit,
-  onToggleRead,
-  onChangeRating,
-  onDelete,
-}) {
+export default function BookList({ books, loading, onEdit, onDelete, onStatusChange, onTagClick }) {
   if (loading) {
-    return <section className="panel">Loading books...</section>;
-  }
-
-  if (error) {
-    return <section className="panel error-box">Failed to load books: {error}</section>;
+    return <p className="status-text">Loading books...</p>;
   }
 
   if (books.length === 0) {
-    return <section className="panel">No books found matching your filters.</section>;
+    return <p className="status-text">No books match your current filters.</p>;
   }
 
   return (
-    <section className="panel">
-      <h2>Books ({books.length})</h2>
-      <ul className="book-list">
-        {books.map((book) => (
-          <BookItem
-            key={book.id}
-            book={book}
-            busy={busyId === book.id}
-            onEdit={onEdit}
-            onToggleRead={onToggleRead}
-            onChangeRating={onChangeRating}
-            onDelete={onDelete}
-          />
-        ))}
-      </ul>
-    </section>
+    <div className="book-grid">
+      {books.map((book) => (
+        <BookItem
+          key={book.id}
+          book={book}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          onStatusChange={onStatusChange}
+          onTagClick={onTagClick}
+        />
+      ))}
+    </div>
   );
 }

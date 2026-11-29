@@ -1,47 +1,49 @@
-export default function StatsPanel({ stats, loading, error }) {
-  if (loading) {
-    return <section className="panel">Loading statistics...</section>;
-  }
-
-  if (error) {
-    return <section className="panel error-box">Stats error: {error}</section>;
-  }
-
-  if (!stats) {
-    return null;
-  }
-
-  const genreEntries = Object.entries(stats.byGenre);
+export default function StatsPanel({ stats, onTagClick }) {
+  if (!stats) return null;
 
   return (
     <section className="panel stats-panel">
-      <h2>Statistics</h2>
       <div className="stats-grid">
-        <div className="stat-card">
-          <span className="stat-label">Total</span>
-          <strong>{stats.total}</strong>
+        <div className="stat-box">
+          <span className="stat-label">Total Books</span>
+          <strong className="stat-value">{stats.totalBooks}</strong>
         </div>
-        <div className="stat-card">
-          <span className="stat-label">Read</span>
-          <strong>{stats.read}</strong>
+        <div className="stat-box">
+          <span className="stat-label">Authors</span>
+          <strong className="stat-value">{stats.totalAuthors}</strong>
         </div>
-        <div className="stat-card">
-          <span className="stat-label">Unread</span>
-          <strong>{stats.unread}</strong>
+        <div className="stat-box">
+          <span className="stat-label">Finished</span>
+          <strong className="stat-value">{stats.byStatus?.finished ?? 0}</strong>
         </div>
-        <div className="stat-card">
-          <span className="stat-label">Avg. Rating</span>
-          <strong>{stats.averageRating === null ? 'N/A' : stats.averageRating}</strong>
+        <div className="stat-box">
+          <span className="stat-label">Reading</span>
+          <strong className="stat-value">{stats.byStatus?.reading ?? 0}</strong>
+        </div>
+        <div className="stat-box">
+          <span className="stat-label">Want to Read</span>
+          <strong className="stat-value">{stats.byStatus?.["want-to-read"] ?? 0}</strong>
+        </div>
+        <div className="stat-box">
+          <span className="stat-label">Avg Rating</span>
+          <strong className="stat-value">
+            {stats.averageRating !== null ? `${stats.averageRating} / 5` : "-"}
+          </strong>
         </div>
       </div>
 
-      {genreEntries.length > 0 && (
-        <div className="genre-stats">
-          <span className="stat-label">By Genre:</span>
-          {genreEntries.map(([genre, count]) => (
-            <span key={genre} className="tag">
-              {genre}: {count}
-            </span>
+      {stats.topTags?.length > 0 && (
+        <div className="top-tags">
+          <span className="muted">Top tags:</span>
+          {stats.topTags.map((item) => (
+            <button
+              key={item.tag}
+              type="button"
+              className="tag-chip"
+              onClick={() => onTagClick(item.tag)}
+            >
+              #{item.tag} ({item.count})
+            </button>
           ))}
         </div>
       )}

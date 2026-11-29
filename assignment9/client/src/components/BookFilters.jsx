@@ -1,68 +1,52 @@
-const GENRES = ['fiction', 'non-fiction', 'science', 'history', 'fantasy', 'other'];
-
-export default function BookFilters({ filters, onChange, onReset }) {
-  function handleFieldChange(field, value) {
-    onChange({
-      ...filters,
-      [field]: value,
-    });
+export default function BookFilters({ filters, authors, onChange, onReset }) {
+  function handleField(name, value) {
+    onChange({ ...filters, [name]: value, page: 1 });
   }
 
   return (
     <section className="panel filters-panel">
-      <h2>Search &amp; Filter</h2>
-      <div className="filters-row">
-        <input
-          type="text"
-          placeholder="Search title or author..."
-          value={filters.q}
-          onChange={(e) => handleFieldChange('q', e.target.value)}
-        />
+      <input
+        type="search"
+        placeholder="Search title or notes..."
+        value={filters.q}
+        onChange={(e) => handleField("q", e.target.value)}
+      />
 
-        <select
-          value={filters.genre}
-          onChange={(e) => handleFieldChange('genre', e.target.value)}
-        >
-          <option value="">All genres</option>
-          {GENRES.map((g) => (
-            <option key={g} value={g}>
-              {g}
-            </option>
-          ))}
-        </select>
+      <select value={filters.status} onChange={(e) => handleField("status", e.target.value)}>
+        <option value="">All statuses</option>
+        <option value="want-to-read">Want to Read</option>
+        <option value="reading">Reading</option>
+        <option value="finished">Finished</option>
+      </select>
 
-        <select
-          value={filters.read}
-          onChange={(e) => handleFieldChange('read', e.target.value)}
-        >
-          <option value="">All statuses</option>
-          <option value="true">Read</option>
-          <option value="false">Unread</option>
-        </select>
+      <select value={filters.author} onChange={(e) => handleField("author", e.target.value)}>
+        <option value="">All authors</option>
+        {authors.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.name}
+          </option>
+        ))}
+      </select>
 
-        <select
-          value={filters.sort}
-          onChange={(e) => handleFieldChange('sort', e.target.value)}
-        >
-          <option value="">Sort by ID</option>
-          <option value="title">Title</option>
-          <option value="author">Author</option>
-          <option value="year">Year</option>
-          <option value="rating">Rating</option>
-        </select>
+      <input
+        type="text"
+        placeholder="Filter by tag..."
+        value={filters.tag}
+        onChange={(e) => handleField("tag", e.target.value)}
+      />
 
-        <select
-          value={filters.order}
-          onChange={(e) => handleFieldChange('order', e.target.value)}
-        >
-          <option value="asc">Ascending</option>
-          <option value="desc">Descending</option>
-        </select>
+      <select value={filters.sort} onChange={(e) => handleField("sort", e.target.value)}>
+        <option value="-createdAt">Newest first</option>
+        <option value="createdAt">Oldest first</option>
+        <option value="title">Title (A-Z)</option>
+        <option value="-title">Title (Z-A)</option>
+        <option value="-rating">Highest rated</option>
+        <option value="-year">Newest publication</option>
+      </select>
 
-        <button type="button" onClick={onReset}>
-          Reset
-        </button>
-      </div>
+      <button type="button" className="btn-secondary" onClick={onReset}>
+        Reset
+      </button>
     </section>
   );
 }
