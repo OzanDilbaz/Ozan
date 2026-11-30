@@ -1,4 +1,4 @@
-# Reading List App (MongoDB + Mongoose + Express + React)
+﻿# Reading List App (MongoDB + Mongoose + Express + React)
 
 Full-stack Reading List application migrated from in-memory storage to MongoDB with Docker Compose, Mongoose schemas and validation, Author/Book relationships, filtering, pagination (`X-Total-Count`), aggregation statistics, centralized JSON error handling, and an updated React client.
 
@@ -27,7 +27,7 @@ VITE_API_BASE_URL=http://localhost:3000
 
 ### Start the Database, Seed, Server, and Client
 ```powershell
-# 1. Start MongoDB with Docker Compose (from assignment9/)
+# 1. Start MongoDB with Docker Compose (from assignment10/)
 docker compose up -d
 
 # 2. Install server dependencies and seed sample data
@@ -51,7 +51,7 @@ docker compose logs -f --tail=50 mongo
 ## 2. File Organization
 
 ```text
-assignment9/
+assignment10/
 |-- compose.yaml
 |-- .gitignore
 |-- README.md
