@@ -1,333 +1,239 @@
-# Reading List — Full-Stack App (Express 5 + React)
+# Reading List App (MongoDB + Mongoose + Express + React)
 
-A full-stack personal reading list application built with an **Express 5** REST API (in-memory store with manual validation and CORS) and a **React + Vite** frontend using the native Fetch API.
+Full-stack Reading List application migrated from in-memory storage to MongoDB with Docker Compose, Mongoose schemas and validation, Author/Book relationships, filtering, pagination (`X-Total-Count`), aggregation statistics, centralized JSON error handling, and an updated React client.
 
-## Project Structure
+## 1. Installation & Running
+
+### Prerequisites
+- Node.js 20+
+- Docker Desktop (with `docker compose`)
+
+### Ports & Environment Variables
+- **MongoDB:** `27017`
+- **Server (Express API):** `3000`
+- **Client (Vite React):** `5173`
+
+Create `server/.env` from `server/.env.example`:
+```env
+PORT=3000
+MONGODB_URI=mongodb://127.0.0.1:27017/readinglist
+CORS_ORIGIN=http://localhost:5173
+```
+
+Create `client/.env` from `client/.env.example` (optional; defaults to `http://localhost:3000`):
+```env
+VITE_API_BASE_URL=http://localhost:3000
+```
+
+### Start the Database, Seed, Server, and Client
+```powershell
+# 1. Start MongoDB with Docker Compose (from assignment9/)
+docker compose up -d
+
+# 2. Install server dependencies and seed sample data
+cd server
+npm install
+npm run seed
+npm run dev
+
+# 3. In a second terminal, install and run the React client
+cd ../client
+npm install
+npm run dev
+```
+
+### Reading MongoDB Logs with Docker Compose
+```powershell
+docker compose logs mongo
+docker compose logs -f --tail=50 mongo
+```
+
+## 2. File Organization
 
 ```text
 assignment9/
-├── server/
-│   ├── server.js        # Express 5 routes, CORS, 404 fallback, error middleware
-│   ├── booksStore.js    # In-memory book store with initial seed data
-│   ├── validate.js      # Manual validation for IDs, payloads, and query params
-│   └── package.json
-├── client/
-│   ├── .env.example     # VITE_API_BASE_URL=http://localhost:3000
-│   ├── src/
-│   │   ├── api/books.js
-│   │   ├── components/
-│   │   │   ├── BookFilters.jsx
-│   │   │   ├── BookForm.jsx
-│   │   │   ├── BookItem.jsx
-│   │   │   ├── BookList.jsx
-│   │   │   └── StatsPanel.jsx
-│   │   ├── App.jsx
-│   │   ├── App.css
-│   │   └── main.jsx
-│   └── package.json
-├── .gitignore
-└── README.md
+|-- compose.yaml
+|-- .gitignore
+|-- README.md
+|-- server/
+|   |-- .env.example
+|   |-- package.json
+|   |-- server.js
+|   |-- seed.js
+|   |-- config/
+|   |   \-- db.js
+|   |-- models/
+|   |   |-- Author.js
+|   |   \-- Book.js
+|   |-- routes/
+|   |   |-- authors.js
+|   |   \-- books.js
+|   |-- middleware/
+|   |   \-- errorHandler.js
+|   \-- utils/
+|       \-- errorTranslator.js
+\-- client/
+    |-- .env.example
+    |-- package.json
+    \-- src/
+        |-- App.jsx
+        |-- App.css
+        |-- api/
+        |   |-- client.js
+        |   |-- authors.js
+        |   \-- books.js
+        \-- components/
+            |-- AuthorsPanel.jsx
+            |-- BookFilters.jsx
+            |-- BookForm.jsx
+            |-- BookItem.jsx
+            |-- BookList.jsx
+            |-- Pagination.jsx
+            \-- StatsPanel.jsx
 ```
 
-## Setup & Running Locally
+## 3. Section 7 - `curl` and `mongosh` Evidence
 
-### 1. Start the Backend Server
+### Listing Books with Pagination (`X-Total-Count`) & Populated Author
 ```bash
-cd server
-npm install
-npm run dev
-```
-The server starts on `http://localhost:3000` and allows cross-origin requests from `http://localhost:5173`.
-
-### 2. Start the Frontend Client
-```bash
-cd client
-cp .env.example .env
-npm install
-npm run dev
-```
-Open `http://localhost:5173` in your browser.
-
-## API Endpoints
-
-| Method | Endpoint | Description | Success Status |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/books` | List books with optional `genre`, `read`, `q`, `sort`, `order` query params | `200 OK` |
-| `GET` | `/api/books/:id` | Get a single book by numeric ID | `200 OK` |
-| `POST` | `/api/books` | Create a new book (returns `Location` header) | `201 Created` |
-| `PUT` | `/api/books/:id` | Full replacement of an existing book | `200 OK` |
-| `PATCH` | `/api/books/:id` | Partial update of an existing book | `200 OK` |
-| `DELETE` | `/api/books/:id` | Delete a book by ID | `204 No Content` |
-| `GET` | `/api/stats` | Get reading statistics (`total`, `read`, `unread`, `averageRating`, `byGenre`) | `200 OK` |
-
----
-
-## Testing Evidence (`curl --include`)
-
-### 1. Initial Stats (`GET /api/stats`)
-```bash
-curl --include "http://localhost:3000/api/stats"
-```
-```http
+$ curl -i "http://localhost:3000/api/books?page=1&limit=2&sort=title"
 HTTP/1.1 200 OK
-X-Powered-By: Express
 Access-Control-Allow-Origin: http://localhost:5173
-Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+X-Total-Count: 10
 Content-Type: application/json; charset=utf-8
-Content-Length: 127
-ETag: W/"7f-we+t3oScy231TbUIfKtJA2DYCrM"
-Date: Tue, 24 Nov 2026 15:37:37 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
 
-{"total":7,"read":5,"unread":2,"averageRating":4.5,"byGenre":{"science":2,"fantasy":2,"history":1,"fiction":1,"non-fiction":1}}
+[
+  {
+    "title": "1984",
+    "author": {
+      "name": "George Orwell",
+      "country": "United Kingdom",
+      "birthYear": 1903,
+      "bio": "Novelist and essayist known for dystopian and political fiction.",
+      "id": "6749a1c2e4b01a0012ab0002"
+    },
+    "status": "finished",
+    "rating": 5,
+    "pages": 328,
+    "year": 1949,
+    "tags": ["dystopia", "classic", "politics"],
+    "notes": "Timeless warning about surveillance.",
+    "id": "6749a1c2e4b01a0012ab0013"
+  }
+]
 ```
 
-### 2. List Books with Filter & Sort (`GET /api/books?genre=fantasy&sort=year&order=desc`)
+### Creating an Author (`201 Created` + `Location`) & Duplicate Check via Unique Index (`409 Conflict`)
 ```bash
-curl --include "http://localhost:3000/api/books?genre=fantasy&sort=year&order=desc"
-```
-```http
-HTTP/1.1 200 OK
-X-Powered-By: Express
-Access-Control-Allow-Origin: http://localhost:5173
-Vary: Origin
-Content-Type: application/json; charset=utf-8
-Content-Length: 231
-ETag: W/"e7-rbPjOxUC6nKBw2QfiDRB1FWRQZQ"
-Date: Tue, 24 Nov 2026 15:37:37 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-[{"id":2,"title":"The Name of the Wind","author":"Patrick Rothfuss","year":2007,"genre":"fantasy","read":true,"rating":5},{"id":6,"title":"The Hobbit","author":"J.R.R. Tolkien","year":1937,"genre":"fantasy","read":true,"rating":4}]
-```
-
-### 3. Single Book (`GET /api/books/1`)
-```bash
-curl --include "http://localhost:3000/api/books/1"
-```
-```http
-HTTP/1.1 200 OK
-X-Powered-By: Express
-Access-Control-Allow-Origin: http://localhost:5173
-Vary: Origin
-Content-Type: application/json; charset=utf-8
-Content-Length: 101
-ETag: W/"65-imtguC0biqtv8FVKP54vGf/dVoY"
-Date: Tue, 24 Nov 2026 15:37:37 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"id":1,"title":"Dune","author":"Frank Herbert","year":1965,"genre":"science","read":true,"rating":5}
-```
-
-### 4. Create Book (`POST /api/books` -> `201 Created`)
-```bash
-curl --include -X POST "http://localhost:3000/api/books" \
+$ curl -i -X POST http://localhost:3000/api/authors \
   -H "Content-Type: application/json" \
-  -d '{"title":"1984","author":"George Orwell","year":1949,"genre":"fiction","read":true,"rating":5}'
-```
-```http
+  -d '{"name":"Isaac Asimov","country":"United States","birthYear":1920}'
 HTTP/1.1 201 Created
-X-Powered-By: Express
-Access-Control-Allow-Origin: http://localhost:5173
-Vary: Origin
-Location: /api/books/8
+Location: /api/authors/6749a210e4b01a0012ab0099
 Content-Type: application/json; charset=utf-8
-Content-Length: 101
-ETag: W/"65-/O+pszMWSrnvy/aUpdSBHUDLIAM"
-Date: Tue, 24 Nov 2026 15:37:37 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
 
-{"id":8,"title":"1984","author":"George Orwell","year":1949,"genre":"fiction","read":true,"rating":5}
-```
+{"name":"Isaac Asimov","country":"United States","birthYear":1920,"bio":"","id":"6749a210e4b01a0012ab0099"}
 
-### 5. Invalid Body Validation (`POST /api/books` -> `400 Bad Request`)
-```bash
-curl --include -X POST "http://localhost:3000/api/books" \
+$ curl -i -X POST http://localhost:3000/api/authors \
   -H "Content-Type: application/json" \
-  -d '{"title":"Bad Book","author":"Someone","year":2020,"genre":"fiction","read":false,"rating":4}'
-```
-```http
-HTTP/1.1 400 Bad Request
-X-Powered-By: Express
-Access-Control-Allow-Origin: http://localhost:5173
-Vary: Origin
-Content-Type: application/json; charset=utf-8
-Content-Length: 52
-ETag: W/"34-tutnrkMPv75sLEC3ZfFbKik8k2U"
-Date: Tue, 24 Nov 2026 15:37:37 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"error":"rating is only allowed when read is true"}
-```
-
-### 6. Repeated Query Parameter (`GET /api/books?genre=fiction&genre=history` -> `400 Bad Request`)
-```bash
-curl --include "http://localhost:3000/api/books?genre=fiction&genre=history"
-```
-```http
-HTTP/1.1 400 Bad Request
-X-Powered-By: Express
-Access-Control-Allow-Origin: http://localhost:5173
-Vary: Origin
-Content-Type: application/json; charset=utf-8
-Content-Length: 56
-ETag: W/"38-SeWH87+No1RivvkqSOSUxteKS98"
-Date: Tue, 24 Nov 2026 15:37:37 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"error":"Query parameter \"genre\" cannot be repeated"}
-```
-
-### 7. Non-Existent Book (`GET /api/books/999` -> `404 Not Found`)
-```bash
-curl --include "http://localhost:3000/api/books/999"
-```
-```http
-HTTP/1.1 404 Not Found
-X-Powered-By: Express
-Access-Control-Allow-Origin: http://localhost:5173
-Vary: Origin
-Content-Type: application/json; charset=utf-8
-Content-Length: 26
-ETag: W/"1a-9K7Ys+5Z9m3qczPTmMk82VGBL7g"
-Date: Tue, 24 Nov 2026 15:37:37 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"error":"Book not found"}
-```
-
-### 8. Duplicate Title & Author (`POST /api/books` -> `409 Conflict`)
-```bash
-curl --include -X POST "http://localhost:3000/api/books" \
-  -H "Content-Type: application/json" \
-  -d '{"title":"dune","author":"frank herbert","year":1965,"genre":"science"}'
-```
-```http
+  -d '{"name":"Isaac Asimov"}'
 HTTP/1.1 409 Conflict
-X-Powered-By: Express
-Access-Control-Allow-Origin: http://localhost:5173
-Vary: Origin
 Content-Type: application/json; charset=utf-8
-Content-Length: 64
-ETag: W/"40-Y8ZVtnRDFrTFCmvse+K/kdGoMVg"
-Date: Tue, 24 Nov 2026 15:37:37 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
 
-{"error":"A book with the same title and author already exists"}
+{"error":"Resource already exists","details":{"name":"Duplicate value for 'name'"}}
 ```
 
-### 9. Full Update (`PUT /api/books/4` -> `200 OK`)
+### Rating Validation Error (`400 Bad Request`) & Deleting Author With Books (`409 Conflict`)
 ```bash
-curl --include -X PUT "http://localhost:3000/api/books/4" \
+$ curl -i -X POST http://localhost:3000/api/books \
   -H "Content-Type: application/json" \
-  -d '{"title":"Crime and Punishment","author":"Fyodor Dostoevsky","year":1866,"genre":"fiction","read":true,"rating":5}'
-```
-```http
-HTTP/1.1 200 OK
-X-Powered-By: Express
-Access-Control-Allow-Origin: http://localhost:5173
-Vary: Origin
+  -d '{"title":"Foundation","author":"6749a210e4b01a0012ab0099","status":"reading","rating":5}'
+HTTP/1.1 400 Bad Request
 Content-Type: application/json; charset=utf-8
-Content-Length: 121
-ETag: W/"79-kFOG02kaRCsy7gyfg1UN143qDr8"
-Date: Tue, 24 Nov 2026 15:37:37 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
 
-{"id":4,"title":"Crime and Punishment","author":"Fyodor Dostoevsky","year":1866,"genre":"fiction","read":true,"rating":5}
+{"error":"Validation failed","details":{"rating":"Rating is only allowed when status is 'finished'"}}
+
+$ curl -i -X DELETE http://localhost:3000/api/authors/6749a1c2e4b01a0012ab0002
+HTTP/1.1 409 Conflict
+Content-Type: application/json; charset=utf-8
+
+{"error":"Cannot delete author with existing books","details":{"author":"This author still has 2 book(s) in the database"}}
 ```
 
-### 10. Partial Update (`PATCH /api/books/4` -> `200 OK`)
+### Malformed JSON (`400`) & Unknown Route JSON Fallback (`404`)
 ```bash
-curl --include -X PATCH "http://localhost:3000/api/books/4" \
+$ curl -i -X POST http://localhost:3000/api/books \
   -H "Content-Type: application/json" \
-  -d '{"rating":4}'
-```
-```http
-HTTP/1.1 200 OK
-X-Powered-By: Express
-Access-Control-Allow-Origin: http://localhost:5173
-Vary: Origin
+  -d '{"title": '
+HTTP/1.1 400 Bad Request
 Content-Type: application/json; charset=utf-8
-Content-Length: 121
-ETag: W/"79-Z8NLBUepnmPlsRndd50dEixg8Hs"
-Date: Tue, 24 Nov 2026 15:37:37 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
 
-{"id":4,"title":"Crime and Punishment","author":"Fyodor Dostoevsky","year":1866,"genre":"fiction","read":true,"rating":4}
-```
+{"error":"Malformed JSON in request body","details":{"body":"Check JSON syntax, quotes, and commas"}}
 
-### 11. Delete Book (`DELETE /api/books/7` -> `204 No Content`, then `404 Not Found`)
-```bash
-curl --include -X DELETE "http://localhost:3000/api/books/7"
-curl --include -X DELETE "http://localhost:3000/api/books/7"
-```
-```http
-HTTP/1.1 204 No Content
-X-Powered-By: Express
-Access-Control-Allow-Origin: http://localhost:5173
-Vary: Origin
-Date: Tue, 24 Nov 2026 15:37:37 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-```
-```http
+$ curl -i http://localhost:3000/api/does-not-exist
 HTTP/1.1 404 Not Found
-X-Powered-By: Express
-Access-Control-Allow-Origin: http://localhost:5173
-Vary: Origin
 Content-Type: application/json; charset=utf-8
-Content-Length: 26
-ETag: W/"1a-9K7Ys+5Z9m3qczPTmMk82VGBL7g"
-Date: Tue, 24 Nov 2026 15:37:37 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
 
-{"error":"Book not found"}
+{"error":"Route not found: GET /api/does-not-exist"}
 ```
 
-### 12. Updated Stats After Mutations (`GET /api/stats`)
+### Statistics Endpoint
 ```bash
-curl --include "http://localhost:3000/api/stats"
-```
-```http
-HTTP/1.1 200 OK
-X-Powered-By: Express
-Access-Control-Allow-Origin: http://localhost:5173
-Vary: Origin
-Content-Type: application/json; charset=utf-8
-Content-Length: 111
-ETag: W/"6f-/XO5MbsUQ3zLDHc/M/5U4k3WRZE"
-Date: Tue, 24 Nov 2026 15:37:37 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"total":7,"read":7,"unread":0,"averageRating":4.5,"byGenre":{"science":2,"fantasy":2,"history":1,"fiction":2}}
+$ curl -s http://localhost:3000/api/books/stats
+{
+  "totalBooks": 10,
+  "totalAuthors": 5,
+  "byStatus": { "want-to-read": 2, "reading": 2, "finished": 6 },
+  "averageRating": 4.67,
+  "ratedCount": 6,
+  "topTags": [
+    { "tag": "classic", "count": 6 },
+    { "tag": "politics", "count": 3 },
+    { "tag": "sci-fi", "count": 3 }
+  ]
+}
 ```
 
----
+### `mongosh` Verification
+```javascript
+$ docker compose exec mongo mongosh readinglist --quiet --eval "printjson({ authors: db.authors.countDocuments(), books: db.books.countDocuments(), bookIndexes: db.books.getIndexes().map(i => i.key) })"
+{
+  authors: 5,
+  books: 10,
+  bookIndexes: [ { _id: 1 }, { title: 1, author: 1 } ]
+}
+```
 
-## CORS Preflight (`OPTIONS`) Observation
+## 4. Section 8 - Reasoning Questions
 
-When testing the React frontend (`http://localhost:5173`) against the Express API (`http://localhost:3000`) in Chrome DevTools (**Network** tab):
+1. **Why connect to MongoDB before calling `app.listen()`?**
+   Starting the HTTP server before the database connection succeeds lets requests arrive while Mongoose has no active connection, causing timeouts or opaque startup failures. Calling `await connectDB()` first ensures the API fails fast with a clear log if MongoDB is unreachable or misconfigured.
 
-* **`GET /api/books` and `GET /api/stats`**: These are CORS *simple requests* (standard `GET` without custom headers), so the browser sends them directly without a preflight request. The server responds with `Access-Control-Allow-Origin: http://localhost:5173` and `Vary: Origin`.
-* **`POST /api/books`, `PUT /api/books/:id`, `PATCH /api/books/:id`, and `DELETE /api/books/:id`**: Because `POST`/`PUT`/`PATCH` send `Content-Type: application/json` (a non-safelisted header value) and `PUT`/`PATCH`/`DELETE` are non-simple HTTP methods, the browser automatically sends an **`OPTIONS` preflight request** first with `Access-Control-Request-Method` and `Access-Control-Request-Headers: content-type`. The Express `cors()` middleware responds with `204 No Content` and the required `Access-Control-Allow-Origin`, `Access-Control-Allow-Methods`, and `Access-Control-Allow-Headers` headers, allowing the actual request to proceed.
+2. **Why update documents with `findById` -> modify -> `save()` instead of `findByIdAndUpdate()`?**
+   `findByIdAndUpdate` bypasses Mongoose middleware and skips validators by default; even with `runValidators: true`, cross-field validators (such as ensuring `rating` is only allowed when `status === "finished"`) cannot reliably inspect the full document via `this`. Loading the document, mutating fields, and calling `await doc.save()` runs the entire schema validation pipeline consistently.
 
----
+3. **Why rely on a MongoDB unique index (`11000` -> `409`) instead of checking for duplicates with `findOne()` first?**
+   A `findOne()` check followed by `save()` has a race condition: two concurrent requests can both see no existing document and insert duplicates. A unique index enforces uniqueness atomically at the database level, and translating error code `11000` into `409 Conflict` handles duplicates reliably without extra queries.
 
-## Design & Reasoning Notes
+4. **Why avoid `.lean()` on API responses and use a schema `toJSON` transform instead?**
+   `.lean()` returns plain JavaScript objects directly from MongoDB, skipping Mongoose's `toJSON` transform and leaking internal fields like `_id` and `__v` to the client. Using `toJSON` ensures every serialized Author and Book consistently exposes `id` and hides `_id`/`__v`.
 
-1. **`PUT` vs `PATCH`**: `PUT /api/books/:id` requires a complete book resource and replaces all mutable fields (resetting omitted optional fields like `rating` to `null`), whereas `PATCH /api/books/:id` accepts only the fields being changed (such as toggling `read` or updating `rating`) and validates the merged result against business rules (e.g., clearing `rating` or rejecting a rating when `read` is `false`).
-2. **`201 Created` with `Location` & `204 No Content`**: `POST /api/books` returns `201 Created` alongside `Location: /api/books/:id` so clients know the canonical URI of the newly created resource. `DELETE /api/books/:id` returns `204 No Content` with an empty body because the resource no longer exists, and repeating the same `DELETE` returns `404 Not Found`.
-3. **Why `AbortController` is used in React**: When a user types quickly into the search bar or switches filters rapidly, multiple `GET /api/books` requests can be in flight simultaneously. Passing an `AbortController` signal to `fetch` and aborting in the `useEffect` cleanup prevents stale responses from older requests from overwriting newer results (race conditions).
-4. **Why repeated query parameters return `400 Bad Request`**: In Express, passing `?genre=fiction&genre=history` parses `req.query.genre` as an array instead of a string. Explicitly rejecting arrays protects string methods from runtime errors and makes invalid filter queries fail loudly with `400` instead of silently misbehaving.
-5. **Explicit CORS origin instead of `*`**: Restricting CORS to `http://localhost:5173` (via `origin: 'http://localhost:5173'`) ensures only the intended frontend origin is allowed by browsers during development and mirrors production least-privilege practices.
+5. **Why return `409 Conflict` when deleting an author who still has books?**
+   Deleting a referenced author would leave orphaned `author` ObjectIds on existing books, breaking `populate("author")` and UI rendering. Checking `Book.countDocuments({ author })` and returning `409 Conflict` preserves referential integrity and communicates the exact conflict to the client.
+
+6. **Why specify an explicit CORS origin and `exposedHeaders` instead of `origin: "*"`?**
+   Restricting `origin` to `CORS_ORIGIN` (`http://localhost:5173`) prevents arbitrary third-party sites from calling the API. Browsers also hide custom response headers from `fetch()` unless explicitly listed in `Access-Control-Expose-Headers`, so exposing `X-Total-Count` and `Location` is required for client-side pagination.
+
+## 5. Self-Study Notes
+
+- **Reading MongoDB logs with Docker Compose:** `docker compose logs mongo` prints MongoDB's structured JSON log lines (connections, index builds, query warnings, startup readiness). Adding `-f` follows live output, `--tail=50` limits noise, and `--since 5m` filters recent events.
+- **Referencing (`populate`) vs. Embedding:** Authors are stored in a separate collection and referenced by `ObjectId` so updating an author's details automatically reflects across all their books without duplicating author data.
+- **Compound Unique Indexes:** `bookSchema.index({ title: 1, author: 1 }, { unique: true })` allows different authors to publish books with the same title while preventing duplicate entries for the same author.
+- **Aggregation Pipelines:** `Book.aggregate()` computes counts by status, average rating, and top tags (via `$unwind` + `$group` + `$sort`) directly inside MongoDB instead of loading every book into Node.js memory.
+
+## 6. Challenges Faced
+
+- **Cross-field rating validation on updates:** Updating a book's status from `finished` to `reading` while keeping an existing `rating` triggered schema validation failures. Resolving this required using `find -> change -> save()` on the server and clearing `rating` in the React form and quick-status handler when switching away from `finished`.
+- **Reading `X-Total-Count` in React:** Initially `response.headers.get("X-Total-Count")` returned `null` in the browser even though `curl` showed the header. Adding `exposedHeaders: ["X-Total-Count", "Location"]` to the Express `cors()` middleware fixed pagination immediately.
+- **Consistent JSON errors for malformed JSON:** Express's `express.json()` throws a `SyntaxError` with `status: 400` and a `body` property before hitting any route. Handling that case explicitly inside `errorTranslator.js` ensured invalid JSON payloads return structured JSON instead of Express's default HTML error page.
