@@ -1,208 +1,121 @@
-import { useEffect, useState } from "react";
+import { useState, useEffect } from 'react';
 
-const EMPTY_BOOK = {
-  title: "",
-  author: "",
-  status: "want-to-read",
-  rating: "",
-  pages: "",
-  year: "",
-  tagsText: "",
-  notes: ""
+const EMPTY_FORM = {
+  title: '',
+  author: '',
+  genre: '',
+  status: 'want-to-read',
+  rating: '',
+  tags: '',
+  notes: '',
 };
 
-export default function BookForm({ authors, editingBook, onSubmit, onCancel }) {
-  const [form, setForm] = useState(EMPTY_BOOK);
-  const [error, setError] = useState(null);
-  const [submitting, setSubmitting] = useState(false);
+export function BookForm({ authors, editingBook, onSubmit, onCancel, submitting }) {
+  const [form, setForm] = useState(EMPTY_FORM);
 
   useEffect(() => {
-    setError(null);
     if (editingBook) {
       setForm({
-        title: editingBook.title || "",
-        author: editingBook.author?.id || editingBook.author || "",
-        status: editingBook.status || "want-to-read",
-        rating: editingBook.rating ?? "",
-        pages: editingBook.pages ?? "",
-        year: editingBook.year ?? "",
-        tagsText: (editingBook.tags || []).join(", "),
-        notes: editingBook.notes || ""
+        title: editingBook.title || '',
+        author: editingBook.author?.id || editingBook.author || '',
+        genre: editingBook.genre || '',
+        status: editingBook.status || 'want-to-read',
+        rating: editingBook.rating ?? '',
+        tags: Array.isArray(editingBook.tags) ? editingBook.tags.join(', ') : '',
+        notes: editingBook.notes || '',
       });
     } else {
       setForm({
-        ...EMPTY_BOOK,
-        author: authors[0]?.id || ""
+        ...EMPTY_FORM,
+        author: authors[0]?.id || '',
       });
     }
   }, [editingBook, authors]);
 
-  function handleChange(e) {
-    const { name, value } = e.target;
-    setForm((prev) => {
-      const next = { ...prev, [name]: value };
-      if (name === "status" && value !== "finished") {
-        next.rating = "";
-      }
-      return next;
-    });
+  function handleChange(event) {
+    const { name, value } = event.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
   }
 
-  async function handleSubmit(e) {
-    e.preventDefault();
-    setError(null);
-    setSubmitting(true);
-
-    const tags = form.tagsText
-      .split(",")
-      .map((t) => t.trim())
-      .filter(Boolean);
-
+  async function handleSubmit(event) {
+    event.preventDefault();
     const payload = {
-      title: form.title,
+      title: form.title.trim(),
       author: form.author,
+      genre: form.genre.trim(),
       status: form.status,
-      rating: form.rating === "" ? null : Number(form.rating),
-      pages: form.pages === "" ? null : Number(form.pages),
-      year: form.year === "" ? null : Number(form.year),
-      tags,
-      notes: form.notes
+      rating: form.rating === '' ? null : Number(form.rating),
+      tags: form.tags
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean),
+      notes: form.notes.trim(),
     };
-
-    try {
-      await onSubmit(payload);
-      if (!editingBook) {
-        setForm({ ...EMPTY_BOOK, author: authors[0]?.id || "" });
-      }
-    } catch (err) {
-      setError({ message: err.message, details: err.details });
-    } finally {
-      setSubmitting(false);
+    const ok = await onSubmit(payload);
+    if (ok && !editingBook) {
+      setForm({ ...EMPTY_FORM, author: authors[0]?.id || '' });
     }
   }
 
   return (
-    <section className="panel">
-      <h2>{editingBook ? "Edit Book" : "Add New Book"}</h2>
-
-      {error && (
-        <div className="error-box" role="alert">
-          <strong>{error.message}</strong>
-          {error.details && (
-            <ul>
-              {Object.entries(error.details).map(([field, msg]) => (
-                <li key={field}>
-                  <strong>{field}:</strong> {msg}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-
-      <form className="book-form" onSubmit={handleSubmit}>
-        <label>
-          Title *
-          <input
-            name="title"
-            value={form.title}
-            onChange={handleChange}
-            placeholder="Book title"
-            required
-          />
-        </label>
-
-        <label>
-          Author *
-          <select name="author" value={form.author} onChange={handleChange} required>
-            <option value="">Select an author</option>
-            {authors.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label>
-          Status
-          <select name="status" value={form.status} onChange={handleChange}>
-            <option value="want-to-read">Want to Read</option>
-            <option value="reading">Reading</option>
-            <option value="finished">Finished</option>
-          </select>
-        </label>
-
-        <label>
-          Rating (1-5, finished only)
-          <input
-            type="number"
-            name="rating"
-            min="1"
-            max="5"
-            value={form.rating}
-            onChange={handleChange}
-            disabled={form.status !== "finished"}
-            placeholder={form.status === "finished" ? "1 to 5" : "Finish book to rate"}
-          />
-        </label>
-
-        <label>
-          Pages
-          <input
-            type="number"
-            name="pages"
-            min="1"
-            value={form.pages}
-            onChange={handleChange}
-            placeholder="e.g. 320"
-          />
-        </label>
-
-        <label>
-          Year
-          <input
-            type="number"
-            name="year"
-            min="1000"
-            value={form.year}
-            onChange={handleChange}
-            placeholder="e.g. 1965"
-          />
-        </label>
-
-        <label className="full-width">
-          Tags (comma-separated)
-          <input
-            name="tagsText"
-            value={form.tagsText}
-            onChange={handleChange}
-            placeholder="sci-fi, classic, politics"
-          />
-        </label>
-
-        <label className="full-width">
-          Notes
-          <textarea
-            name="notes"
-            rows="2"
-            value={form.notes}
-            onChange={handleChange}
-            placeholder="Short thoughts..."
-          />
-        </label>
-
-        <div className="form-actions full-width">
-          <button type="submit" disabled={submitting}>
-            {submitting ? "Saving..." : editingBook ? "Save Changes" : "Add Book"}
+    <form className="card form-grid" onSubmit={handleSubmit}>
+      <h3>{editingBook ? 'Edit Book' : 'Add Book'}</h3>
+      <label>
+        Title
+        <input name="title" value={form.title} onChange={handleChange} required />
+      </label>
+      <label>
+        Author
+        <select name="author" value={form.author} onChange={handleChange} required>
+          <option value="">Select an author</option>
+          {authors.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Genre
+        <input name="genre" value={form.genre} onChange={handleChange} required />
+      </label>
+      <label>
+        Status
+        <select name="status" value={form.status} onChange={handleChange}>
+          <option value="want-to-read">Want to read</option>
+          <option value="reading">Reading</option>
+          <option value="finished">Finished</option>
+        </select>
+      </label>
+      <label>
+        Rating (1-5)
+        <input
+          name="rating"
+          type="number"
+          min="1"
+          max="5"
+          value={form.rating}
+          onChange={handleChange}
+        />
+      </label>
+      <label>
+        Tags (comma separated)
+        <input name="tags" value={form.tags} onChange={handleChange} />
+      </label>
+      <label>
+        Notes
+        <textarea name="notes" rows="2" value={form.notes} onChange={handleChange} />
+      </label>
+      <div className="row-actions">
+        <button type="submit" disabled={submitting || authors.length === 0}>
+          {submitting ? 'Saving...' : editingBook ? 'Update Book' : 'Add Book'}
+        </button>
+        {editingBook && (
+          <button type="button" className="secondary" onClick={onCancel} disabled={submitting}>
+            Cancel
           </button>
-          {editingBook && (
-            <button type="button" className="btn-secondary" onClick={onCancel}>
-              Cancel
-            </button>
-          )}
-        </div>
-      </form>
-    </section>
+        )}
+      </div>
+    </form>
   );
 }
