@@ -1,28 +1,25 @@
-import { apiRequest } from "./client.js";
+import { request } from './request.js';
 
-export async function getAuthors(signal) {
-  const { data } = await apiRequest("/api/authors", { signal });
-  return data;
+export function fetchAuthors() {
+  return request('/api/authors');
 }
 
-export async function createAuthor(authorData) {
-  const { data } = await apiRequest("/api/authors", {
-    method: "POST",
-    body: JSON.stringify(authorData)
+export function createAuthor(author) {
+  return request('/api/authors', {
+    method: 'POST',
+    body: author,
   });
-  return data;
 }
 
-export async function updateAuthor(id, authorData) {
-  const { data } = await apiRequest(`/api/authors/${id}`, {
-    method: "PUT",
-    body: JSON.stringify(authorData)
+export function updateAuthor(id, changes) {
+  return request(`/api/authors/${id}`, {
+    method: 'PATCH',
+    body: changes,
   });
-  return data;
 }
 
-export async function deleteAuthor(id) {
-  await apiRequest(`/api/authors/${id}`, {
-    method: "DELETE"
+export function deleteAuthor(id) {
+  return request(`/api/authors/${id}`, {
+    method: 'DELETE',
   });
 }
