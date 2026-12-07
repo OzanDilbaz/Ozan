@@ -1,165 +1,136 @@
-import "dotenv/config";
-import mongoose from "mongoose";
-import { connectDB } from "./config/db.js";
-import { Author } from "./models/Author.js";
-import { Book } from "./models/Book.js";
+import mongoose from 'mongoose';
+import bcrypt from 'bcrypt';
+import { User } from './models/User.js';
+import { Author } from './models/Author.js';
+import { Book } from './models/Book.js';
 
-const MONGODB_URI = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/readinglist";
+const MONGODB_URI = process.env.MONGODB_URI;
+const SEED_PASSWORD = process.env.SEED_PASSWORD;
 
-const seedAuthors = [
-  {
-    name: "Frank Herbert",
-    country: "United States",
-    birthYear: 1920,
-    bio: "Science fiction author best known for the Dune saga."
-  },
-  {
-    name: "George Orwell",
-    country: "United Kingdom",
-    birthYear: 1903,
-    bio: "Novelist and essayist known for dystopian and political fiction."
-  },
-  {
-    name: "Ursula K. Le Guin",
-    country: "United States",
-    birthYear: 1929,
-    bio: "Author of speculative fiction including Earthsea and Hainish Cycle."
-  },
-  {
-    name: "Robert C. Martin",
-    country: "United States",
-    birthYear: 1952,
-    bio: "Software engineer and author focused on clean software craftsmanship."
-  },
-  {
-    name: "Sabahattin Ali",
-    country: "Turkey",
-    birthYear: 1907,
-    bio: "Turkish novelist, short-story writer, and poet."
-  }
-];
+if (!MONGODB_URI) {
+  console.error('MONGODB_URI is required');
+  process.exit(1);
+}
+
+if (!SEED_PASSWORD || SEED_PASSWORD.length < 8) {
+  console.error('SEED_PASSWORD is required and must be at least 8 characters');
+  process.exit(1);
+}
 
 async function seed() {
+  await mongoose.connect(MONGODB_URI);
+
   try {
-    await connectDB(MONGODB_URI);
+    await Promise.all([Book.deleteMany({}), Author.deleteMany({}), User.deleteMany({})]);
+    await Promise.all([User.syncIndexes(), Author.syncIndexes(), Book.syncIndexes()]);
 
-    await Book.deleteMany({});
-    await Author.deleteMany({});
+    const passwordHash = await bcrypt.hash(SEED_PASSWORD, 12);
 
-    const createdAuthors = await Author.insertMany(seedAuthors);
-    const byName = Object.fromEntries(createdAuthors.map((a) => [a.name, a._id]));
+    const [alice, bob, admin] = await User.create([
+      { email: 'alice@example.com', passwordHash, role: 'user' },
+      { email: 'bob@example.com', passwordHash, role: 'user' },
+      { email: 'admin@example.com', passwordHash, role: 'admin' },
+    ]);
 
-    const seedBooks = [
+    const [orwell, leGuin, murakami, herbert, tolkien] = await Author.create([
+      { name: 'George Orwell', country: 'United Kingdom', birthYear: 1903 },
+      { name: 'Ursula K. Le Guin', country: 'United States', birthYear: 1929 },
+      { name: 'Haruki Murakami', country: 'Japan', birthYear: 1949 },
+      { name: 'Frank Herbert', country: 'United States', birthYear: 1920 },
+      { name: 'J.R.R. Tolkien', country: 'United Kingdom', birthYear: 1892 },
+    ]);
+
+    await Book.create([
       {
-        title: "Dune",
-        author: byName["Frank Herbert"],
-        status: "finished",
+        title: '1984',
+        author: orwell._id,
+        owner: alice._id,
+        genre: 'Dystopian',
+        status: 'finished',
         rating: 5,
-        pages: 688,
-        year: 1965,
-        tags: ["sci-fi", "classic", "politics"],
-        notes: "Rich world-building on Arrakis."
+        tags: ['classic', 'political'],
+        notes: 'Finished in one weekend',
       },
       {
-        title: "Dune Messiah",
-        author: byName["Frank Herbert"],
-        status: "reading",
-        rating: null,
-        pages: 336,
-        year: 1969,
-        tags: ["sci-fi", "sequel"],
-        notes: "Currently halfway through."
-      },
-      {
-        title: "1984",
-        author: byName["George Orwell"],
-        status: "finished",
-        rating: 5,
-        pages: 328,
-        year: 1949,
-        tags: ["dystopia", "classic", "politics"],
-        notes: "Timeless warning about surveillance."
-      },
-      {
-        title: "Animal Farm",
-        author: byName["George Orwell"],
-        status: "finished",
+        title: 'Animal Farm',
+        author: orwell._id,
+        owner: alice._id,
+        genre: 'Dystopian',
+        status: 'finished',
         rating: 4,
-        pages: 112,
-        year: 1945,
-        tags: ["satire", "classic", "politics"],
-        notes: "Sharp political allegory."
+        tags: ['satire'],
+        notes: '',
       },
       {
-        title: "A Wizard of Earthsea",
-        author: byName["Ursula K. Le Guin"],
-        status: "finished",
-        rating: 5,
-        pages: 205,
-        year: 1968,
-        tags: ["fantasy", "classic"],
-        notes: "Lyrical prose and thoughtful magic system."
-      },
-      {
-        title: "The Left Hand of Darkness",
-        author: byName["Ursula K. Le Guin"],
-        status: "want-to-read",
+        title: 'The Left Hand of Darkness',
+        author: leGuin._id,
+        owner: alice._id,
+        genre: 'Science Fiction',
+        status: 'reading',
         rating: null,
-        pages: 304,
-        year: 1969,
-        tags: ["sci-fi", "philosophy"],
-        notes: "Recommended for next month."
+        tags: ['sci-fi', 'award-winner'],
+        notes: 'Halfway through',
       },
       {
-        title: "Clean Code",
-        author: byName["Robert C. Martin"],
-        status: "finished",
+        title: 'Kafka on the Shore',
+        author: murakami._id,
+        owner: alice._id,
+        genre: 'Fiction',
+        status: 'want-to-read',
+        rating: null,
+        tags: [],
+        notes: '',
+      },
+      {
+        title: 'Dune',
+        author: herbert._id,
+        owner: bob._id,
+        genre: 'Science Fiction',
+        status: 'finished',
+        rating: 5,
+        tags: ['sci-fi', 'epic'],
+        notes: 'Great worldbuilding',
+      },
+      {
+        title: '1984',
+        author: orwell._id,
+        owner: bob._id,
+        genre: 'Dystopian',
+        status: 'reading',
+        rating: null,
+        tags: ['classic'],
+        notes: 'Same title as Alice to verify per-owner uniqueness',
+      },
+      {
+        title: 'Norwegian Wood',
+        author: murakami._id,
+        owner: bob._id,
+        genre: 'Fiction',
+        status: 'finished',
         rating: 4,
-        pages: 464,
-        year: 2008,
-        tags: ["programming", "software"],
-        notes: "Solid conventions for readable code."
+        tags: ['drama'],
+        notes: '',
       },
       {
-        title: "Clean Architecture",
-        author: byName["Robert C. Martin"],
-        status: "reading",
+        title: 'A Wizard of Earthsea',
+        author: leGuin._id,
+        owner: bob._id,
+        genre: 'Fantasy',
+        status: 'want-to-read',
         rating: null,
-        pages: 432,
-        year: 2017,
-        tags: ["programming", "architecture"],
-        notes: "Good breakdown of dependency boundaries."
+        tags: ['fantasy'],
+        notes: '',
       },
-      {
-        title: "Madonna in a Fur Coat",
-        author: byName["Sabahattin Ali"],
-        status: "finished",
-        rating: 5,
-        pages: 160,
-        year: 1943,
-        tags: ["classic", "literature", "turkish"],
-        notes: "Memorable character study."
-      },
-      {
-        title: "Kuyucakli Yusuf",
-        author: byName["Sabahattin Ali"],
-        status: "want-to-read",
-        rating: null,
-        pages: 222,
-        year: 1937,
-        tags: ["classic", "turkish"],
-        notes: "Queued on the reading list."
-      }
-    ];
+    ]);
 
-    await Book.insertMany(seedBooks);
-    console.log(`Seeded ${createdAuthors.length} authors and ${seedBooks.length} books.`);
-  } catch (err) {
-    console.error("Seed failed:", err);
-    process.exitCode = 1;
+    console.log('Seeded users:', alice.email, bob.email, admin.email);
+    console.log('Seeded 5 authors and 8 books');
   } finally {
-    await mongoose.connection.close();
+    await mongoose.disconnect();
   }
 }
 
-seed();
+seed().catch((err) => {
+  console.error('Seed failed:', err);
+  process.exit(1);
+});
